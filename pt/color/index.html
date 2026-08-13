@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<!-- ============================================================
+  OPTICQUIZ — Color Vision Test  v2.0.0
+  Vanishing-design Ishihara-style screening, procedurally generated.
+  opticquiz.com
+  ============================================================
+
+  WORKFLOW STACK:
+    1. CONFIG   — plate specs + honest confusion-line palettes
+    2. GENERATE — canvas dot-packing plate renderer (no image files)
+    3. SCORE    — transparent per-axis correct-count screening
+    4. STATE    — single STATE object, per-eye bilateral
+    5. ENGINE   — fixed plate order (control first), no fake adaptivity
+    6. RENDER   — question / results / histogram
+    7. INIT
+
+  ASSET MANIFEST:
+    /opticquiz_icon.png   logo (repo root)
+    Google Fonts: Bebas Neue, Source Serif 4
+    AdSense: ca-pub-8826956454892311 (head only, never rendered)
+    GA4: G-T6CF42RKT4
+    NO plate image files — every plate is drawn on <canvas> at runtime.
+
+  BOOT ORDER:
+    DOM parse -> user configures intro -> startTest() resets STATE ->
+    renderQuestion() draws first canvas plate -> answers accumulate ->
+    finishEye() scores -> renderResults()
+
+  METHOD HONESTY:
+    These are "vanishing" plates. A digit is drawn in dots whose hue
+    differs from the background along a color-vision confusion axis, while
+    lightness is randomised within a shared band so brightness is NOT a
+    usable cue. Normal color vision reads the digit; red-green or
+    blue-yellow deficiency sees a near-uniform field. Scoring is a plain
+    count of plates read correctly per axis — no invented probabilities,
+    no time weighting. Screen is uncalibrated; results are a screening
+    signal, not a diagnosis, and cannot separate protanopia from
+    deuteranopia (that needs clinical testing).
+  ============================================================ -->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Teste de visão de cores gratuito: lâminas de Ishihara geradas na hora a cada tentativa rastreiam deficiências vermelho-verde e azul-amarelo, olho a olho. Tudo fica no seu dispositivo.">
+<meta name="theme-color" content="#F8F6F2">
+<meta property="og:title" content="OpticQuiz — Rastreio da visão de cores">
+<meta property="og:description" content="8 lâminas no estilo Ishihara, desenhadas de novo a cada vez. Rastreia a visão de cores vermelho-verde e azul-amarelo. Grátis. Sem conta. Os resultados ficam no seu dispositivo.">
+<meta property="og:image" content="https://opticquiz.com/og-card.png">
+<meta property="og:url" content="https://opticquiz.com/pt/color/">
+<link rel="canonical" href="https://opticquiz.com/pt/color/">
+<link rel="icon" href="/opticquiz_icon.png" type="image/png">
+<title>Teste de visão de cores — lâminas de Ishihara online, grátis — OpticQuiz</title>
+<style>
+.seo{max-width:560px;margin:0 auto;padding:8px 20px 0;}
+.seo h2{font-family:"Bebas Neue",Impact,fantasy;font-size:clamp(24px,6vw,32px);color:#1A1A1A;line-height:1;letter-spacing:.02em;margin:26px 0 12px;}
+.seo p{font-size:15px;color:#6B6B6B;line-height:1.8;margin-bottom:14px;}
+.seo p strong{color:#1A1A1A;}
+.seo .faq-q{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:15px;color:#1A1A1A;margin:16px 0 4px;}
+.seo .faq-a{font-size:14px;color:#6B6B6B;line-height:1.8;}
+.seo a{color:#9E2A0D;}
+.seo .learn-links{background:#fff;border:1px solid #D4D0C8;border-radius:8px;padding:14px 16px;margin:18px 0;}
+.seo .learn-links a{display:block;padding:5px 0;text-decoration:none;color:#1A1A1A;border-bottom:1px solid #D4D0C8;font-size:14px;}
+.seo .learn-links a:last-child{border-bottom:none;}
+.seo .learn-links a:hover{color:#9E2A0D;}
+</style>
+
+<!-- GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-T6CF42RKT4"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-T6CF42RKT4');
+</script>
+<!-- AdSense -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,300&display=swap" rel="stylesheet">
+
+<style>
+/* ===== DESIGN SYSTEM (logo palette) ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --white: #FFFFFF;
+  --bg: #F8F6F2;
+  --cream: #F0EDE6;
+  --lgray: #D4D0C8;
+  --gray: #6B6B6B;
+  --black: #1A1A1A;
+  --red: #C23410;--red-text:#9E2A0D;
+  --redd: #9E2A0D;
+  --green: #3F7836;
+  --greend: #38692F;
+  --redbg: #FDF1EE;
+  --gbg: #EEF5ED;
+  --amber: #824F06;
+  --fd: "Bebas Neue", Impact, fantasy;
+  --fs: "Source Serif 4", Georgia, serif;
+  --fm: "Courier New", monospace;
+  --r: 4px;
+  --rc: 8px;
+}
+
+html { background: var(--bg); }
+body {
+  font-family: var(--fs);
+  background: var(--bg);
+  color: var(--black);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A11Y */
+.skip-link { position: absolute; top: -48px; left: 16px; z-index: 9999; background: var(--red); color: var(--white); padding: 10px 18px; border-radius: var(--r); font-family: var(--fs); font-size: 14px; font-weight: 600; text-decoration: none; transition: top 0.15s; }
+.skip-link:focus { top: 12px; }
+*:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; border-radius: var(--r); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* LAYOUT */
+.wrap { max-width: 560px; margin: 0 auto; padding: 0 20px 80px; }
+.site-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 0; max-width: 560px; margin: 0 auto; }
+.logo-wrap { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.logo-wrap img { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--lgray); }
+.logo-name { font-family: var(--fd); font-size: 22px; color: var(--black); letter-spacing: 0.03em; }
+.logo-name span { color: var(--red-text); }
+.ver-badge { font-family: var(--fm); font-size: 13px; color: var(--gray); border: 1px solid var(--lgray); padding: 3px 8px; border-radius: 20px; letter-spacing: 0.1em; }
+
+/* SCREENS */
+.screen { display: none; }
+.screen.active { display: block; animation: fadein 0.2s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+/* TYPE */
+.eyebrow { font-family: var(--fm); font-size: 13px; letter-spacing: 0.14em; color: var(--red-text); text-transform: uppercase; display: block; margin-bottom: 10px; }
+h1 { font-family: var(--fd); font-size: clamp(48px, 12vw, 72px); color: var(--black); line-height: 0.92; letter-spacing: 0.02em; margin-bottom: 16px; }
+h2 { font-family: var(--fd); font-size: clamp(32px, 8vw, 48px); color: var(--black); line-height: 0.94; letter-spacing: 0.02em; margin-bottom: 16px; }
+h3 { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
+p { font-size: 15px; color: var(--gray); line-height: 1.7; }
+
+/* BUTTONS */
+.btn { display: block; width: 100%; padding: 16px 20px; font-family: var(--fs); font-size: 16px; font-weight: 600; color: var(--black); background: var(--white); border: 1.5px solid var(--lgray); border-radius: var(--r); cursor: pointer; text-align: center; transition: border-color 0.12s, background 0.12s, transform 0.08s; min-height: 52px; letter-spacing: 0.01em; -webkit-tap-highlight-color: transparent; }
+.btn:hover { border-color: var(--black); background: var(--cream); }
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: var(--red); color: var(--white); border-color: transparent; }
+.btn-primary:hover { background: var(--redd); }
+.btn-secondary { background: var(--green); color: var(--white); border-color: transparent; }
+.btn-secondary:hover { background: var(--greend); }
+.btn + .btn { margin-top: 10px; }
+
+/* CHECKLIST */
+.check-list { margin: 20px 0; }
+.check-item { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--lgray); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.check-item:last-child { border-bottom: none; }
+.check-box { width: 22px; height: 22px; border-radius: var(--r); border: 1.5px solid var(--lgray); flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; transition: all 0.12s; background: var(--white); }
+.check-box.on { background: var(--green); border-color: var(--green); }
+.check-box.on::after { content: ''; display: block; width: 5px; height: 9px; border: 2px solid #fff; border-top: none; border-left: none; transform: rotate(45deg) translateY(-1px); }
+.check-title { font-size: 14px; font-weight: 600; color: var(--black); margin-bottom: 2px; }
+.check-sub { font-size: 13px; color: var(--gray); line-height: 1.5; }
+
+/* EYE SELECTOR */
+.eye-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0; }
+.eye-btn { padding: 20px 16px; border: 2px solid var(--lgray); border-radius: var(--rc); background: var(--white); cursor: pointer; text-align: center; transition: border-color 0.12s, background 0.12s; -webkit-tap-highlight-color: transparent; min-height: 64px; }
+.eye-btn:hover { border-color: var(--red-text); background: var(--redbg); }
+.eye-btn.selected { border-color: var(--red-text); background: var(--redbg); }
+.eye-btn-label { font-family: var(--fd); font-size: 24px; color: var(--black); letter-spacing: 0.02em; display: block; margin-bottom: 2px; }
+.eye-btn-sub { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* PROGRESS */
+.prog-wrap { margin-bottom: 24px; }
+.prog-meta { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.prog-meta span { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spacing: 0.06em; }
+.prog-track { height: 3px; background: var(--lgray); border-radius: 2px; position: relative; }
+.prog-fill { height: 100%; background: var(--red); border-radius: 2px; transition: width 0.35s cubic-bezier(0.4,0,0.2,1); }
+
+/* PLATE */
+.plate-wrap { text-align: center; margin: 20px 0 18px; }
+.plate-frame { display: inline-block; border-radius: 50%; overflow: hidden; border: 2px solid var(--lgray); background: var(--cream); line-height: 0; }
+.plate-frame canvas { display: block; width: min(76vw, 300px); height: min(76vw, 300px); border-radius: 50%; }
+.plate-loading { width: min(76vw, 300px); height: min(76vw, 300px); display: flex; align-items: center; justify-content: center; background: var(--cream); font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spacing: 0.1em; }
+.plate-cue { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spacing: 0.1em; text-transform: uppercase; text-align: center; margin-bottom: 14px; }
+
+/* OPTIONS */
+.options { display: grid; gap: 10px; }
+.options.g2 { grid-template-columns: 1fr 1fr; }
+.options.g3 { grid-template-columns: 1fr 1fr 1fr; }
+.opt-btn { padding: 18px 10px; font-family: var(--fs); font-size: 20px; font-weight: 600; color: var(--black); background: var(--white); border: 1.5px solid var(--lgray); border-radius: var(--r); cursor: pointer; text-align: center; transition: border-color 0.12s, background 0.1s, transform 0.08s; min-height: 64px; -webkit-tap-highlight-color: transparent; }
+.opt-btn:hover { border-color: var(--red-text); background: var(--redbg); }
+.opt-btn:active { transform: scale(0.95); }
+.opt-nothing { font-size: 13px; font-weight: 400; color: var(--gray); letter-spacing: 0.03em; font-family: var(--fm); }
+
+/* RESULTS */
+.verdict-block { background: var(--white); border: 1.5px solid var(--lgray); border-top: 4px solid var(--red); border-radius: var(--rc); padding: 20px; margin-bottom: 20px; }
+.v-eyebrow { font-family: var(--fm); font-size: 13px; color: var(--red-text); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 5px; }
+.v-main { font-family: var(--fd); font-size: clamp(24px, 6vw, 34px); color: var(--black); line-height: 1; margin-bottom: 3px; }
+.v-sub { font-size: 14px; color: var(--gray); line-height: 1.5; }
+
+/* score bars */
+.result-section { margin-bottom: 24px; }
+.result-row { margin-bottom: 12px; }
+.result-meta { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.result-name { font-size: 13px; font-weight: 600; color: var(--black); }
+.result-pct { font-family: var(--fm); font-size: 13px; color: var(--gray); }
+.result-track { height: 6px; background: var(--lgray); border-radius: 3px; overflow: hidden; }
+.result-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); }
+
+/* histogram */
+.histogram { margin-bottom: 24px; }
+.hist-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.hist-label { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spacing: 0.06em; min-width: 92px; text-align: right; }
+.hist-track { flex: 1; height: 18px; background: var(--cream); border-radius: 3px; overflow: hidden; position: relative; }
+.hist-fill { height: 100%; border-radius: 3px; transition: width 0.7s cubic-bezier(0.4,0,0.2,1); display: flex; align-items: center; padding-left: 8px; }
+.hist-time { font-family: var(--fm); font-size: 13px; color: rgba(255,255,255,0.9); letter-spacing: 0.04em; white-space: nowrap; }
+.hist-correct { background: var(--green); }
+.hist-wrong { background: var(--red); }
+
+/* interpretation */
+.interp-card { background: var(--cream); border: 1px solid var(--lgray); border-radius: var(--rc); padding: 18px; margin-bottom: 20px; }
+.interp-text { font-size: 14px; color: var(--gray); line-height: 1.8; }
+
+/* eye tabs */
+.eye-result-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.eye-result-tab { padding: 10px 14px; border-radius: var(--r); border: 1.5px solid var(--lgray); background: var(--white); cursor: pointer; text-align: center; transition: all 0.12s; -webkit-tap-highlight-color: transparent; }
+.eye-result-tab.active { border-color: var(--red-text); background: var(--redbg); }
+.eye-result-tab-label { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2px; }
+.eye-result-tab-val { font-family: var(--fd); font-size: 18px; color: var(--black); letter-spacing: 0.02em; }
+
+/* disclaimer */
+.disclaimer { background: var(--cream); border: 1.5px solid var(--lgray); border-left: 4px solid var(--red); border-radius: var(--rc); padding: 18px 18px 18px 20px; margin-top: 24px; }
+.disclaimer-title { font-family: var(--fm); font-size: 13px; letter-spacing: 0.1em; color: var(--red-text); text-transform: uppercase; margin-bottom: 8px; }
+.disclaimer-body { font-size: 13px; color: var(--gray); line-height: 1.8; }
+.disclaimer-body strong { color: var(--black); font-weight: 600; }
+
+.share-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.divider { height: 1px; background: var(--lgray); margin: 24px 0; }
+footer { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spacing: 0.06em; text-align: center; padding: 24px 0 8px; border-top: 1px solid var(--lgray); margin-top: 32px; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+</style>
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OpticQuiz — Rastreio da visão de cores">
+<meta name="twitter:description" content="8 lâminas no estilo Ishihara, desenhadas de novo a cada vez. Rastreia a visão de cores vermelho-verde e azul-amarelo. Grátis. Sem conta. Os resultados ficam no seu dispositivo.">
+<meta name="twitter:image" content="https://opticquiz.com/og-card.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="OpticQuiz Learn" href="/feed.xml">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Color Blindness Test — Free Online Ishihara Plates", "url": "https://opticquiz.com/color/", "applicationCategory": "EducationalApplication", "operatingSystem": "Any (web browser)", "browserRequirements": "Requires JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "isAccessibleForFree": true, "publisher": {"@type": "Organization", "name": "OpticQuiz"}, "description": "OpticQuiz Color Vision Test — procedurally generated Ishihara-style plates. Screens for red-green and blue-yellow color vision deficiency. Free, on-device, educational only."}
+</script>
+<!-- oq:hreflang -->
+  <link rel="alternate" hreflang="x-default" href="https://opticquiz.com/color/">
+  <link rel="alternate" hreflang="en" href="https://opticquiz.com/color/">
+  <link rel="alternate" hreflang="es" href="https://opticquiz.com/es/color/">
+  <link rel="alternate" hreflang="fr" href="https://opticquiz.com/fr/color/">
+  <link rel="alternate" hreflang="de" href="https://opticquiz.com/de/color/">
+  <link rel="alternate" hreflang="pt" href="https://opticquiz.com/pt/color/">
+  <link rel="alternate" hreflang="it" href="https://opticquiz.com/it/color/">
+  <link rel="alternate" hreflang="zh" href="https://opticquiz.com/zh/color/">
+  <link rel="alternate" hreflang="hi" href="https://opticquiz.com/hi/color/">
+<!-- /oq:hreflang -->
+  <script>window.OQ_PAGE_LANG="pt";window.OQ_LANG_URLS={"en":"/color/","es":"/es/color/","fr":"/fr/color/","de":"/de/color/","pt":"/pt/color/","it":"/it/color/","zh":"/zh/color/","hi":"/hi/color/"};</script>
+</head>
+<body>
+
+<a href="#main" class="skip-link">Skip to main content</a>
+<div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="a11y-live"></div>
+
+<header class="site-header" role="banner">
+  <a href="/" class="logo-wrap" aria-label="OpticQuiz home">
+    <img src="/opticquiz_icon.png" alt="" width="38" height="38">
+    <div class="logo-name">OPTIC<span>QUIZ</span></div>
+  </a>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span data-oq-lang-switcher></span>
+    <div class="ver-badge" data-i18n="hdr.badge">TESTE DE COR</div>
+  </div>
+</header>
+
+<main id="main" class="wrap" role="main">
+
+<!-- ══ INTRO ══ -->
+<div id="screen-intro" class="screen active" role="region" aria-labelledby="intro-h1">
+  <div style="padding-top:32px">
+    <span class="eyebrow" data-i18n="intro.eyebrow">Rastreio da visão de cores</span>
+    <h1 id="intro-h1" data-i18n-html="intro.h1">TESTE<br>DE VISÃO<br>DE CORES</h1>
+    <p data-i18n="intro.lede">8 lâminas de pontos no estilo Ishihara, geradas na hora na sua tela a cada vez. Um dígito se esconde nos pontos — a visão normal o enxerga; uma deficiência vermelho-verde ou azul-amarelo vê um campo em branco. Testa os dois olhos. Os resultados ficam no seu dispositivo.</p>
+
+    <div class="divider"></div>
+
+    <h3 id="setup-heading" data-i18n="setup.heading">Antes de começar</h3>
+    <div class="check-list" id="check-list" aria-labelledby="setup-heading">
+      <div class="check-item" id="ci-0" role="checkbox" aria-checked="false" tabindex="0"
+           onclick="toggleCheck(0)" onkeydown="if(event.key==='Enter'||event.key===' ')toggleCheck(0)">
+        <div class="check-box" id="cb-0" aria-hidden="true"></div>
+        <div><div class="check-title" data-i18n="check.0.title">Aumente o brilho da tela ao máximo</div><div class="check-sub" data-i18n="check.0.sub">Brilho baixo altera o tom percebido e reduz a precisão das lâminas.</div></div>
+      </div>
+      <div class="check-item" id="ci-1" role="checkbox" aria-checked="false" tabindex="0"
+           onclick="toggleCheck(1)" onkeydown="if(event.key==='Enter'||event.key===' ')toggleCheck(1)">
+        <div class="check-box" id="cb-1" aria-hidden="true"></div>
+        <div><div class="check-title" data-i18n="check.1.title">Luz interna normal ou difusa</div><div class="check-sub" data-i18n="check.1.sub">Luz solar direta na tela ou luz ambiente muito colorida distorce os resultados.</div></div>
+      </div>
+      <div class="check-item" id="ci-2" role="checkbox" aria-checked="false" tabindex="0"
+           onclick="toggleCheck(2)" onkeydown="if(event.key==='Enter'||event.key===' ')toggleCheck(2)">
+        <div class="check-box" id="cb-2" aria-hidden="true"></div>
+        <div><div class="check-title" data-i18n="check.2.title">Retire óculos ou lentes com tonalidade</div><div class="check-sub" data-i18n="check.2.sub">Lentes de grau tudo bem. Lentes tingidas, fotocromáticas ou coloridas, não.</div></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <h3 data-i18n="eye.heading">Escolha qual olho testar primeiro</h3>
+    <div class="eye-selector" role="group" aria-label="Eye selection">
+      <div class="eye-btn selected" id="eye-right" role="radio" aria-checked="true" tabindex="0"
+           onclick="selectEye('right')" onkeydown="if(event.key==='Enter'||event.key===' ')selectEye('right')">
+        <span class="eye-btn-label" data-i18n="eye.right">Direito</span>
+        <span class="eye-btn-sub" data-i18n="eye.right.sub">Comece aqui</span>
+      </div>
+      <div class="eye-btn" id="eye-left" role="radio" aria-checked="false" tabindex="0"
+           onclick="selectEye('left')" onkeydown="if(event.key==='Enter'||event.key===' ')selectEye('left')">
+        <span class="eye-btn-label" data-i18n="eye.left">Esquerdo</span>
+        <span class="eye-btn-sub" data-i18n="eye.left.sub">Ou aqui</span>
+      </div>
+    </div>
+    <p style="font-size:13px;color:var(--gray);margin-bottom:20px;" data-i18n="eye.note">Você vai testar os dois olhos — o outro olho segue automaticamente. Cubra o olho que não está sendo testado com a palma da mão, não com uma lente.</p>
+
+    <button class="btn btn-primary" onclick="startTest()" data-i18n="btn.start" data-i18n-attr="aria-label:btn.start.aria" aria-label="Iniciar o teste de visão de cores">Iniciar teste</button>
+    <a href="/" style="display:block;text-align:center;margin-top:16px;font-family:var(--fm);font-size:13px;color:var(--gray);letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;" aria-label="Back to OpticQuiz home" data-i18n="link.alltests">← Todos os testes de visão gratuitos</a>
+  </div>
+</div>
+
+<!-- ══ TEST ══ -->
+<div id="screen-test" class="screen" role="region" aria-label="Active test">
+  <div style="padding-top:24px">
+    <div class="prog-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="prog-bar" aria-label="Test progress">
+      <div class="prog-meta">
+        <span id="prog-label">Q 1 / 8</span>
+        <span id="prog-eye">RIGHT EYE</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
+    <div id="test-content"></div>
+  </div>
+</div>
+
+<!-- ══ SWITCH EYES ══ -->
+<div id="screen-switch" class="screen" role="region" aria-label="Switch eyes">
+  <div style="padding-top:40px;text-align:center">
+    <span class="eyebrow">Eye complete</span>
+    <h2 id="switch-heading">SWITCH<br>EYES</h2>
+    <p id="switch-msg" style="margin-bottom:28px;"></p>
+    <button class="btn btn-primary" onclick="startSecondEye()" id="switch-btn" aria-label="Continue with second eye">Continue — Left Eye</button>
+    <a href="/" style="display:block;text-align:center;margin-top:16px;font-family:var(--fm);font-size:13px;color:var(--gray);letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;" data-i18n="link.alltests">← Todos os testes de visão gratuitos</a>
+  </div>
+</div>
+
+<!-- ══ RESULTS ══ -->
+<div id="screen-results" class="screen" role="region" aria-label="Test results">
+  <div style="padding-top:28px">
+    <span class="eyebrow">Results</span>
+    <h2>YOUR<br>VISION<br>PROFILE</h2>
+
+    <div class="eye-result-tabs" role="tablist" aria-label="Eye results">
+      <div class="eye-result-tab active" id="tab-right" role="tab" aria-selected="true" tabindex="0"
+           onclick="switchResultTab('right')" onkeydown="if(event.key==='Enter'||event.key===' ')switchResultTab('right')">
+        <div class="eye-result-tab-label">Right eye</div>
+        <div class="eye-result-tab-val" id="tab-right-val">—</div>
+      </div>
+      <div class="eye-result-tab" id="tab-left" role="tab" aria-selected="false" tabindex="0"
+           onclick="switchResultTab('left')" onkeydown="if(event.key==='Enter'||event.key===' ')switchResultTab('left')">
+        <div class="eye-result-tab-label">Left eye</div>
+        <div class="eye-result-tab-val" id="tab-left-val">—</div>
+      </div>
+    </div>
+
+    <div id="result-detail"></div>
+
+    <div class="share-row">
+      <button class="btn btn-primary" onclick="shareResults()" aria-label="Share your results">Share</button>
+      <button class="btn btn-secondary" onclick="retakeTest()" aria-label="Retake this test">Retake</button>
+    </div>
+    <a href="/" style="display:block;text-align:center;margin-top:10px;font-family:var(--fm);font-size:13px;color:var(--gray);letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;" aria-label="← Todos os testes de visão gratuitos" data-i18n="link.alltests" data-i18n-attr="aria-label:link.alltests">← Todos os testes de visão gratuitos</a>
+
+    <div class="disclaimer" role="note" aria-label="Results disclaimer">
+      <div class="disclaimer-title">Results Disclaimer</div>
+      <div class="disclaimer-body">
+        This is a <strong>screening estimate, not a diagnosis</strong>. It counts how many hidden digits you read correctly on each color axis. Your screen is not color-calibrated, and this test <strong>cannot tell protanopia apart from deuteranopia</strong> — that requires a clinician's anomaloscope or calibrated plates.
+        <strong>Do not use these results for any medical, employment, or safety decision.</strong>
+        If you have concerns about your color vision, see a licensed optometrist or ophthalmologist. Everything runs in your browser and is never transmitted.
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<section class="seo" aria-label="About the color vision test">
+  <h2>About this color blindness test</h2>
+  <p>This free online color blindness test uses <strong>Ishihara-style dot plates</strong> — the hidden-number design used in eye clinics for over a century. Each plate is generated fresh in your browser: a digit is drawn in dots that differ from the background only in <strong>hue</strong>, along a red-green or blue-yellow confusion line, while dot size and brightness are randomized so you can't cheat by shape or shading. If your color vision separates those hues, the number pops out; if it doesn't, you see a uniform field.</p>
+  <p><strong>How these plates are generated.</strong> Every plate is drawn procedurally in JavaScript the moment the test loads — there are <strong>no stored, scanned, or scraped Ishihara images</strong> anywhere on this site. The dots are packed live, the hidden figure is separated from the background only along a color-confusion axis, and the lightness of every dot is randomized within a shared band on each run. Because of that, <strong>no two runs are identical</strong>: a plate can't be memorized, screenshotted, or traced by brightness — only genuine hue discrimination reveals the figure. Most free online color tests reuse the same fixed public-domain plate images; this one does not, which is what makes it a fresh screen every time rather than a picture quiz.</p>
+  <p>You'll see 8 plates per eye — five red-green, two blue-yellow (tritan), and one lightness-only control that everyone can read. Scoring is a plain count of how many you read correctly on each axis, not a black-box "AI" verdict or invented probability. The result is an honest screen: it can flag a likely <strong>red-green</strong> or <strong>tritan</strong> deficiency and give a coarse severity band, but a screen cannot separate protanopia from deuteranopia, and it is never a diagnosis.</p>
+  <div class="learn-links">
+    <a href="/research/"><strong>This test's method is published</strong> — read the open-access paper &amp; open source →</a>
+    <a href="/checker/">Designing something? Check your color palette is colorblind-safe →</a>
+    <a href="/color/kids/">Testing a young child? Use the shape-based Color Test for Kids →</a>
+    <a href="/learn/color-blindness-explained/">Read: Color Blindness, Explained →</a>
+    <a href="/learn/how-ishihara-plates-work/">Read: How Ishihara Plates Work →</a>
+    <a href="/learn/how-accurate-are-online-color-blindness-tests/">Read: How Accurate Are Online Color Blindness Tests? →</a>
+    <a href="/learn/which-color-vision-test-is-most-accurate/">Read: Which Color Vision Test Is Most Accurate? →</a>
+    <a href="/anomal/">Try: the Anomaloscope red-green matching test →</a>
+  </div>
+  <h2>Frequently asked questions</h2>
+  <div class="faq-q">How accurate is an online color blindness test?</div>
+  <div class="faq-a">It's a useful screen, not a diagnosis. Uncalibrated screens shift results between devices, but a plate test built from real confusion-axis colors can reliably flag a likely deficiency. Confirm anything meaningful with an eye-care professional.</div>
+  <div class="faq-q">Can this test tell if I'm protan or deutan?</div>
+  <div class="faq-a">No — it detects the shared red-green confusion pattern, but separating protan from deutan needs a clinician's anomaloscope or diagnostic plates.</div>
+  <div class="faq-q">Does this test show how severe my color blindness is?</div>
+  <div class="faq-a">Yes — it gives an honest severity read (none, borderline, mild, moderate, or strong) from how many red-green plates you missed, and shows the exact count it's based on. On five plates that band is coarse: a single plate can shift it, and an uncalibrated screen can too. For a finer read, the saturation and red-green match tests grade further — and a clinician's anomaloscope grades it properly.</div>
+  <div class="faq-q">Why test each eye separately?</div>
+  <div class="faq-a">Inherited color blindness is the same in both eyes, but a one-eye difference can point to an acquired change worth examining — and per-eye testing improves reliability.</div>
+  <div class="faq-q">Is this test free?</div>
+  <div class="faq-a">Yes — free, no account, and it runs entirely on your device. Nothing is uploaded or stored.</div>
+</section>
+
+<div id="oq-feedback" data-surface="color-test"></div>
+<script src="/assets/oq-feedback.js" defer></script>
+
+<footer role="contentinfo">
+  The home of free online vision tests &nbsp;|&nbsp; © 2026 opticquiz.com &nbsp;|&nbsp; Educational use only — not a medical diagnostic
+</footer>
+
+<script>
+// ============================================================
+// BOOT ORDER: CONFIG -> GENERATE -> SCORE -> STATE -> ENGINE -> RENDER -> INIT
+// ============================================================
+
+// ── 1. CONFIG ─────────────────────────────────────────────
+// READS: nothing  WRITES: nothing (constants)
+
+var CANVAS_SIZE = 480; // internal render resolution; CSS scales down to ~300px (crisp on retina)
+
+// Result categories — honest screening buckets only. No invented sub-type probabilities.
+var RESULT_INFO = {
+  normal: {
+    title: "No deficiency detected",
+    sub: "Consistent with normal color vision",
+    interp: "You read the hidden digits on both the red-green and blue-yellow plates. This is consistent with normal (trichromatic) color vision on a screen-based test. Mild anomalous trichromacy can occasionally pass a plate test — if you have specific concerns, a clinical Farnsworth-Munsell 100-Hue or anomaloscope gives finer data."
+  },
+  rg_mild: {
+    title: "Possible red-green deficiency",
+    sub: "Mild red-green confusion pattern",
+    interp: "You missed some red-green plates but not all. This is a mild red-green confusion pattern — the most common form of color vision deficiency, affecting roughly 8% of men and 0.5% of women. This test cannot distinguish protan (red-weak) from deutan (green-weak); both produce this pattern. Screen and lighting variation can also cause a plate or two to be missed, so treat a mild result as a prompt to test again in good light, not a conclusion."
+  },
+  rg_moderate: {
+    title: "Red-green deficiency pattern",
+    sub: "Moderate red-green confusion",
+    interp: "You missed about half of the red-green plates while reading the control clearly. This is a moderate red-green confusion pattern (protan or deutan type — this screen test cannot separate the two). Red-green deficiency is usually inherited, present from birth, and identical in both eyes. Because this sits between mild and strong on only five plates, treat the exact level as approximate and confirm it with a clinician's anomaloscope or D-15."
+  },
+  rg_strong: {
+    title: "Red-green deficiency pattern",
+    sub: "Strong red-green confusion",
+    interp: "You missed most or all of the red-green plates while reading the control clearly. This is a strong red-green confusion pattern (protan or deutan type — this screen test cannot separate the two). Red-green deficiency is usually inherited, present from birth, and identical in both eyes. A clinician can confirm the type and severity with an anomaloscope."
+  },
+  tritan: {
+    title: "Blue-yellow (tritan) pattern",
+    sub: "Blue-yellow confusion detected",
+    interp: "You read the red-green plates but missed one or both blue-yellow plates. Blue-yellow (tritan) deficiency is rare and, unlike red-green, is not sex-linked. It can also be acquired later in life. Because it is uncommon and screens are weak in the blue range, confirm any blue-yellow finding with a clinician before drawing conclusions."
+  },
+  low_overall: {
+    title: "Low color discrimination",
+    sub: "Difficulty across all color axes",
+    interp: "You missed plates on both the red-green and blue-yellow axes while still reading the lightness-based control. Broad loss of color discrimination is uncommon and can range from severe anomalous trichromacy to (rarely) achromatopsia, which usually comes with light sensitivity and reduced sharpness. A specialist evaluation is recommended."
+  },
+  inconclusive: {
+    title: "Inconclusive",
+    sub: "Control plate was missed",
+    interp: "You missed the control plate, which is built from lightness contrast that essentially everyone can read regardless of color vision. That usually points to a display problem (low brightness, heavy color filter, night mode), a focus/attention slip, or the number simply being tapped by mistake — not a color vision finding. Retake in good lighting with brightness up."
+  }
+};
+
+// Confusion-line palettes. Lightness is randomised within a SHARED band per plate so
+// brightness is not a usable cue — only hue separates figure from background.
+// DECISION: hue ranges approximate red-green and tritan confusion directions. This is a
+// screening approximation on an uncalibrated sRGB display, disclosed as such — not a
+// clinically calibrated confusion line.
+var PALETTES = {
+  // red-green vanishing plate: green digit hidden in orange/tan/brown field
+  rg: {
+    fg: { hMin: 96,  hMax: 145, sMin: 40, sMax: 60, lMin: 50, lMax: 68 },
+    bg: { hMin: 15,  hMax: 44,  sMin: 46, sMax: 68, lMin: 50, lMax: 68 }
+  },
+  // blue-yellow (tritan) vanishing plate: blue digit hidden in pink/rose field
+  // Solved, not chosen. The previous palette (fg 205-240 blue on bg 328-352 rose) separated
+  // figure from ground ACROSS the tritan confusion line rather than along it: mean dE2000 was
+  // 35.1 to normal vision and 52.4 under tritan simulation. A tritan saw the digit MORE
+  // clearly than someone with typical colour vision, so the plate scored backwards. Measured
+  // 52.0 degrees off axis by tools/confusion_axis.py.
+  //
+  // This pair is cyan on green: 33.5 to normal vision, 9.0 under tritan - below the collapse
+  // threshold - and 37.0 under deutan, so it still does not accidentally screen red-green.
+  tritan: {
+    fg: { hMin: 175, hMax: 200, sMin: 50, sMax: 72, lMin: 52, lMax: 68 },
+    bg: { hMin: 115, hMax: 135, sMin: 50, sMax: 72, lMin: 52, lMax: 68 }
+  },
+  // control: pure lightness contrast — readable by ALL vision types incl. total CVD
+  control: {
+    fg: { hMin: 20,  hMax: 38,  sMin: 10, sMax: 24, lMin: 36, lMax: 48 },
+    bg: { hMin: 28,  hMax: 46,  sMin: 4,  sMax: 12, lMin: 78, lMax: 88 }
+  }
+};
+
+// 8 plates: 1 control (first), 5 red-green, 2 tritan. Fixed order — no fake adaptivity.
+var PLATES = [
+  { id:1, figure:"7",  axis:"control", correct:"7",  options:["7","4","Nothing"] },
+  { id:2, figure:"12", axis:"rg",      correct:"12", options:["12","17","Nothing"] },
+  { id:3, figure:"8",  axis:"rg",      correct:"8",  options:["8","3","Nothing"] },
+  { id:4, figure:"29", axis:"rg",      correct:"29", options:["29","70","Nothing"] },
+  { id:5, figure:"5",  axis:"rg",      correct:"5",  options:["5","2","Nothing"] },
+  { id:6, figure:"3",  axis:"rg",      correct:"3",  options:["3","8","Nothing"] },
+  { id:7, figure:"6",  axis:"tritan",  correct:"6",  options:["6","8","Nothing"] },
+  { id:8, figure:"2",  axis:"tritan",  correct:"2",  options:["2","4","Nothing"] }
+];
+
+// ── 2. GENERATE ───────────────────────────────────────────
+// Procedural dot-packing plate renderer. No image files.
+
+function randRange(a, b) {
+  // READS: a,b  WRITES: nothing
+  return a + Math.random() * (b - a);
+}
+
+function pickColor(spec) {
+  // READS: spec  WRITES: nothing — returns hsl() string
+  var h = randRange(spec.hMin, spec.hMax);
+  var s = randRange(spec.sMin, spec.sMax);
+  var l = randRange(spec.lMin, spec.lMax);
+  return "hsl(" + h.toFixed(1) + "," + s.toFixed(1) + "%," + l.toFixed(1) + "%)";
+}
+
+function buildMask(figure) {
+  // READS: figure  WRITES: nothing — returns Uint8ClampedArray of an offscreen render
+  // Black digit on white; a dot is "in figure" when the sampled pixel is dark.
+  var m = document.createElement("canvas");
+  m.width = CANVAS_SIZE; m.height = CANVAS_SIZE;
+  var c = m.getContext("2d");
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+  c.fillStyle = "#000";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  var fs = figure.length >= 2 ? CANVAS_SIZE * 0.46 : CANVAS_SIZE * 0.60;
+  c.font = "900 " + fs + "px 'Arial Black', Impact, sans-serif";
+  // stroke + fill thickens strokes so the digit survives dot sampling
+  c.lineWidth = CANVAS_SIZE * 0.028;
+  c.strokeStyle = "#000";
+  var yy = CANVAS_SIZE / 2 + CANVAS_SIZE * 0.02;
+  c.strokeText(figure, CANVAS_SIZE / 2, yy);
+  c.fillText(figure, CANVAS_SIZE / 2, yy);
+  return c.getImageData(0, 0, CANVAS_SIZE, CANVAS_SIZE).data;
+}
+
+function inFigure(maskData, x, y) {
+  // READS: maskData,x,y  WRITES: nothing
+  var xi = x | 0, yi = y | 0;
+  if (xi < 0 || yi < 0 || xi >= CANVAS_SIZE || yi >= CANVAS_SIZE) return false;
+  var i = (yi * CANVAS_SIZE + xi) * 4;
+  return maskData[i] < 128; // red channel dark => inside digit
+}
+
+function generatePlate(canvas, plate) {
+  // READS: plate  WRITES: canvas pixels
+  try {
+    var ctx = canvas.getContext("2d");
+    canvas.width = CANVAS_SIZE;
+    canvas.height = CANVAS_SIZE;
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+    var pal = PALETTES[plate.axis] || PALETTES.control;
+    var mask = buildMask(plate.figure);
+
+    var cx = CANVAS_SIZE / 2, cy = CANVAS_SIZE / 2, R = CANVAS_SIZE / 2 - 3;
+    var cell = CANVAS_SIZE * 0.032;
+    var grid = {};
+
+    function fits(x, y, r) {
+      var gx0 = Math.floor(x / cell), gy0 = Math.floor(y / cell);
+      for (var gx = -1; gx <= 1; gx++) {
+        for (var gy = -1; gy <= 1; gy++) {
+          var arr = grid[(gx0 + gx) + "_" + (gy0 + gy)];
+          if (!arr) continue;
+          for (var k = 0; k < arr.length; k++) {
+            var d = arr[k];
+            var dx = d[0] - x, dy = d[1] - y;
+            var min = d[2] + r + 1.0;
+            if (dx * dx + dy * dy < min * min) return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    var rMin = CANVAS_SIZE * 0.0085, rMax = CANVAS_SIZE * 0.020;
+    var attempts = 0, placed = 0, maxAttempts = 70000, maxDots = 5200;
+
+    while (attempts < maxAttempts && placed < maxDots) {
+      attempts++;
+      var ang = Math.random() * Math.PI * 2;
+      var rad = Math.sqrt(Math.random()) * R;
+      var x = cx + Math.cos(ang) * rad;
+      var y = cy + Math.sin(ang) * rad;
+      var r = randRange(rMin, rMax);
+      if (x - r < 1 || x + r > CANVAS_SIZE - 1 || y - r < 1 || y + r > CANVAS_SIZE - 1) continue;
+      // keep dots inside the plate circle
+      var ddx = x - cx, ddy = y - cy;
+      if (ddx * ddx + ddy * ddy > (R - r) * (R - r)) continue;
+      if (!fits(x, y, r)) continue;
+
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = inFigure(mask, x, y) ? pickColor(pal.fg) : pickColor(pal.bg);
+      ctx.fill();
+
+      var key = Math.floor(x / cell) + "_" + Math.floor(y / cell);
+      (grid[key] = grid[key] || []).push([x, y, r]);
+      placed++;
+    }
+    return true;
+  } catch (err) {
+    console.error("generatePlate:", err);
+    return false;
+  }
+}
+
+// ── 3. SCORE ──────────────────────────────────────────────
+// Transparent per-axis correct-count. No probabilities, no time weighting.
+
+function scoreEye(answers) {
+  // READS: answers[]  WRITES: nothing — returns result object
+  var rgTotal = 0, rgCorrect = 0, tTotal = 0, tCorrect = 0, ctrlOK = true;
+
+  for (var i = 0; i < answers.length; i++) {
+    var a = answers[i];
+    var hit = a.answer === a.correct;
+    if (a.axis === "control") {
+      ctrlOK = hit;
+    } else if (a.axis === "rg") {
+      rgTotal++; if (hit) rgCorrect++;
+    } else if (a.axis === "tritan") {
+      tTotal++; if (hit) tCorrect++;
+    }
+  }
+
+  var rgMiss = rgTotal - rgCorrect;
+  var tMiss = tTotal - tCorrect;
+
+  // Classification — honest thresholds against 5 red-green + 2 tritan plates.
+  var category;
+  if (!ctrlOK) {
+    category = "inconclusive";
+  } else if (rgMiss >= 4 && tMiss >= 2) {
+    category = "low_overall";
+  } else if (rgMiss >= 4) {
+    category = "rg_strong";
+  } else if (rgMiss === 3) {
+    category = "rg_moderate";
+  } else if (rgMiss >= 2) {
+    category = "rg_mild";
+  } else if (tMiss >= 1) {
+    category = "tritan";
+  } else {
+    category = "normal";
+  }
+
+  return {
+    category: category,
+    rgTotal: rgTotal, rgCorrect: rgCorrect,
+    tTotal: tTotal, tCorrect: tCorrect,
+    ctrlOK: ctrlOK,
+    answers: answers.slice()
+  };
+}
+
+// ── 4. STATE ──────────────────────────────────────────────
+var STATE = {
+  firstEye: "right",
+  currentEye: "right",
+  answers: { right: [], left: [] },
+  currentIdx: 0,
+  questionStart: 0,
+  checks: [false, false, false],
+  results: { right: null, left: null },
+  activeResultTab: "right"
+};
+
+// ── 5. ENGINE ─────────────────────────────────────────────
+
+function startTest() {
+  // READS: STATE.firstEye  WRITES: STATE (reset)
+  STATE.currentEye = STATE.firstEye;
+  STATE.answers = { right: [], left: [] };
+  STATE.currentIdx = 0;
+  STATE.results = { right: null, left: null };
+  showScreen("screen-test");
+  renderQuestion();
+}
+
+function submitAnswer(answer) {
+  // READS: STATE.currentIdx, STATE.questionStart  WRITES: STATE.answers
+  var plate = PLATES[STATE.currentIdx];
+  var elapsed = Date.now() - STATE.questionStart;
+  STATE.answers[STATE.currentEye].push({
+    plateId: plate.id,
+    axis: plate.axis,
+    answer: answer,
+    correct: plate.correct,
+    time: elapsed
+  });
+  STATE.currentIdx++;
+  if (STATE.currentIdx >= PLATES.length) {
+    finishEye();
+  } else {
+    renderQuestion();
+  }
+}
+
+function finishEye() {
+  // READS: STATE  WRITES: STATE.results
+  STATE.results[STATE.currentEye] = scoreEye(STATE.answers[STATE.currentEye]);
+
+  var bothDone = STATE.results.right && STATE.results.left;
+  if (bothDone) { renderResults(); return; }
+
+  var secondEye = STATE.currentEye === "right" ? "left" : "right";
+  var cap = secondEye.charAt(0).toUpperCase() + secondEye.slice(1);
+  var switchBtn = document.getElementById("switch-btn");
+  switchBtn.textContent = "Continue — " + cap + " Eye";
+  switchBtn.setAttribute("aria-label", "Continue with " + secondEye + " eye");
+  document.getElementById("switch-heading").innerHTML = "NOW<br>" + secondEye.toUpperCase() + "<br>EYE";
+  document.getElementById("switch-msg").textContent =
+    STATE.currentEye.charAt(0).toUpperCase() + STATE.currentEye.slice(1) +
+    " eye done. Cover your " + STATE.currentEye + " eye with your palm and keep your " +
+    secondEye + " eye on each plate.";
+
+  showScreen("screen-switch");
+  announce(STATE.currentEye + " eye complete. Ready for " + secondEye + " eye.");
+}
+
+function startSecondEye() {
+  // READS: STATE.currentEye  WRITES: STATE.currentEye, STATE.currentIdx
+  STATE.currentEye = STATE.currentEye === "right" ? "left" : "right";
+  STATE.currentIdx = 0;
+  showScreen("screen-test");
+  renderQuestion();
+}
+
+function selectEye(eye) {
+  // READS: eye  WRITES: STATE.firstEye, DOM
+  STATE.firstEye = eye;
+  document.getElementById("eye-right").classList.toggle("selected", eye === "right");
+  document.getElementById("eye-right").setAttribute("aria-checked", eye === "right" ? "true" : "false");
+  document.getElementById("eye-left").classList.toggle("selected", eye === "left");
+  document.getElementById("eye-left").setAttribute("aria-checked", eye === "left" ? "true" : "false");
+}
+
+function retakeTest() { showScreen("screen-intro"); }
+
+// ── 6. RENDER ─────────────────────────────────────────────
+
+function renderQuestion() {
+  // READS: STATE.currentIdx, STATE.currentEye  WRITES: DOM, STATE.questionStart
+  var total = PLATES.length;
+  var idx = STATE.currentIdx;
+  var plate = PLATES[idx];
+  var pct = Math.round((idx / total) * 100);
+  var eyeLabel = STATE.currentEye.charAt(0).toUpperCase() + STATE.currentEye.slice(1) + " Eye";
+
+  document.getElementById("prog-fill").style.width = pct + "%";
+  document.getElementById("prog-bar").setAttribute("aria-valuenow", pct);
+  document.getElementById("prog-label").textContent = "Q " + (idx + 1) + " / " + total;
+  document.getElementById("prog-eye").textContent = eyeLabel.toUpperCase();
+  announce("Question " + (idx + 1) + " of " + total + ", " + eyeLabel);
+
+  var gridClass = plate.options.length === 3 ? "g3" : "g2";
+  var optButtons = "";
+  for (var i = 0; i < plate.options.length; i++) {
+    var ans = plate.options[i];
+    var cls = ans === "Nothing" ? "opt-btn opt-nothing" : "opt-btn";
+    var lbl = ans === "Nothing" ? "I see nothing" : ans;
+    var ariaLbl = ans === "Nothing" ? "I see no number" : "I see the number " + ans;
+    optButtons += '<button class="' + cls + '" onclick="submitAnswer(\'' + ans + '\')" aria-label="' + ariaLbl + '">' + lbl + '</button>';
+  }
+
+  document.getElementById("test-content").innerHTML =
+    '<div class="plate-wrap"><div class="plate-frame" id="plate-frame">' +
+      '<div class="plate-loading" id="plate-loading">DRAWING PLATE…</div>' +
+    '</div></div>' +
+    '<div class="plate-cue" aria-hidden="true">What number do you see?</div>' +
+    '<div class="options ' + gridClass + '" role="group" aria-label="Answer options">' + optButtons + '</div>';
+
+  // Draw the plate on the next frame so the loading state paints first.
+  setTimeout(function () {
+    var frame = document.getElementById("plate-frame");
+    if (!frame) return;
+    var canvas = document.createElement("canvas");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Color plate " + (idx + 1) + " — select the number you see, or 'I see nothing'");
+    var ok = generatePlate(canvas, plate);
+    var loading = document.getElementById("plate-loading");
+    if (loading) loading.remove();
+    if (ok) {
+      frame.appendChild(canvas);
+    } else {
+      frame.innerHTML = '<div class="plate-loading">Plate could not render on this device — pick "I see nothing" to skip.</div>';
+    }
+    STATE.questionStart = Date.now();
+  }, 30);
+}
+
+function renderResults() {
+  try {
+    if (window.OQ && OQ.Results) {
+      var R = STATE.results, pick = function (r) { return r ? (r.rgTotal - r.rgCorrect) : -1; },
+          worse = (R.right && R.left) ? (pick(R.right) >= pick(R.left) ? R.right : R.left)
+                                      : (R.right || R.left);
+      if (worse) OQ.Results.save("color", {
+        ctrlOK: worse.ctrlOK, rgTotal: worse.rgTotal, rgCorrect: worse.rgCorrect,
+        tTotal: worse.tTotal, tCorrect: worse.tCorrect
+      }, 2);   // instrument 2 - tritan palette solved onto the confusion axis; see
+               // MIN_INSTRUMENT in oq-results.js and tools/confusion_axis.py
+    }
+  } catch (e) {}
+  // READS: STATE.results  WRITES: DOM
+  var r = STATE.results;
+  if (r.right) document.getElementById("tab-right-val").textContent = shortLabel(r.right.category);
+  if (r.left)  document.getElementById("tab-left-val").textContent  = shortLabel(r.left.category);
+
+  STATE.activeResultTab = STATE.firstEye;
+  renderResultDetail(STATE.activeResultTab);
+  document.getElementById("tab-right").classList.toggle("active", STATE.activeResultTab === "right");
+  document.getElementById("tab-right").setAttribute("aria-selected", STATE.activeResultTab === "right" ? "true" : "false");
+  document.getElementById("tab-left").classList.toggle("active", STATE.activeResultTab === "left");
+  document.getElementById("tab-left").setAttribute("aria-selected", STATE.activeResultTab === "left" ? "true" : "false");
+
+  showScreen("screen-results");
+  announce("Results ready. " +
+    (r.right ? "Right eye: " + RESULT_INFO[r.right.category].title + ". " : "") +
+    (r.left ? "Left eye: " + RESULT_INFO[r.left.category].title + "." : ""));
+}
+
+function shortLabel(category) {
+  // READS: category  WRITES: nothing
+  var map = {
+    normal: "Normal", rg_mild: "Red-green?", rg_moderate: "Red-green", rg_strong: "Red-green",
+    tritan: "Blue-yellow", low_overall: "Low color", inconclusive: "Inconclusive"
+  };
+  return map[category] || "—";
+}
+
+function renderResultDetail(eye) {
+  // READS: STATE.results[eye]  WRITES: DOM #result-detail
+  var r = STATE.results[eye];
+  if (!r) {
+    document.getElementById("result-detail").innerHTML = '<p style="color:var(--gray);padding:16px 0;">No data for this eye.</p>';
+    return;
+  }
+  var info = RESULT_INFO[r.category];
+
+  var html = '<div class="verdict-block" role="region" aria-label="Primary finding for ' + eye + ' eye">' +
+    '<div class="v-eyebrow">' + eye + ' eye — screening result</div>' +
+    '<div class="v-main">' + info.title + '</div>' +
+    '<div class="v-sub">' + info.sub + '</div></div>';
+
+  // Per-axis correct-count bars — plainly labelled counts, not probabilities.
+  html += '<div class="result-section" role="list" aria-label="Plates read correctly per axis">';
+  html += axisBar("Red-green plates", r.rgCorrect, r.rgTotal, "#C23410");
+  html += axisBar("Blue-yellow plates", r.tCorrect, r.tTotal, "#1A5CB8");
+  html += axisBar("Control plate", r.ctrlOK ? 1 : 0, 1, r.ctrlOK ? "#3F7836" : "#C23410");
+  html += '</div>';
+
+  // Severity read — an honest band derived only from the miss count, with its own error bars stated.
+  html += severityRead(r);
+
+  // Response-time histogram (information only — never scored)
+  html += '<h3 style="margin-top:4px">Response time per plate</h3>';
+  html += '<div class="histogram" role="list" aria-label="Response time histogram">';
+  var maxTime = 1000;
+  for (var i = 0; i < r.answers.length; i++) if (r.answers[i].time > maxTime) maxTime = r.answers[i].time;
+  for (var i = 0; i < r.answers.length; i++) {
+    var a = r.answers[i];
+    var isCorrect = a.answer === a.correct;
+    var barClass = isCorrect ? "hist-fill hist-correct" : "hist-fill hist-wrong";
+    var barW = Math.round((a.time / maxTime) * 100);
+    var timeLabel = a.time < 1000 ? (a.time + "ms") : ((a.time / 1000).toFixed(1) + "s");
+    var ariaDesc = "Plate " + (i + 1) + ": " + (isCorrect ? "correct" : "not read") + ", " + timeLabel;
+    html += '<div class="hist-row" role="listitem" aria-label="' + ariaDesc + '">' +
+      '<span class="hist-label">Plate ' + (i + 1) + (isCorrect ? ' ✓' : ' ✗') + '</span>' +
+      '<div class="hist-track"><div class="' + barClass + '" style="width:0%;" data-target="' + barW + '">' +
+      '<span class="hist-time">' + timeLabel + '</span></div></div></div>';
+  }
+  html += '</div>';
+
+  html += '<h3>What this means</h3><div class="interp-card"><div class="interp-text">' + info.interp + '</div></div>';
+
+  document.getElementById("result-detail").innerHTML = html;
+
+  setTimeout(function () {
+    var fills = document.querySelectorAll(".result-fill, .hist-fill");
+    for (var i = 0; i < fills.length; i++) {
+      (function (el) {
+        el.style.transition = "width 0.8s cubic-bezier(0.4,0,0.2,1)";
+        el.style.width = el.getAttribute("data-target") + "%";
+      })(fills[i]);
+    }
+  }, 120);
+}
+
+function axisBar(name, correct, total, color) {
+  // READS: args  WRITES: nothing — returns HTML for one score row
+  var pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+  return '<div class="result-row" role="listitem">' +
+    '<div class="result-meta">' +
+    '<span class="result-name">' + name + '</span>' +
+    '<span class="result-pct">' + correct + ' / ' + total + ' read</span>' +
+    '</div>' +
+    '<div class="result-track"><div class="result-fill" style="width:0%;background:' + color + ';" data-target="' + pct + '"></div></div>' +
+    '</div>';
+}
+
+function severityRead(r) {
+  // READS: result object  WRITES: nothing — returns an honest severity band that shows its work.
+  // An explicit band from the raw miss count, always paired with the count and its own error bars.
+  if (!r.ctrlOK) return ""; // control plate missed → conditions invalid, no severity read
+  var rgMiss = r.rgTotal - r.rgCorrect;
+  var tMiss = r.tTotal - r.tCorrect;
+  var band, color, desc;
+  if (rgMiss <= 0)       { band = "None";       color = "#3F7836"; desc = "no red-green deficiency to grade"; }
+  else if (rgMiss === 1) { band = "Borderline"; color = "#6B6B6B"; desc = "one missed plate is within normal variation, not a deficiency on its own"; }
+  else if (rgMiss === 2) { band = "Mild";       color = "#C98A00"; desc = "a mild red-green confusion pattern"; }
+  else if (rgMiss === 3) { band = "Moderate";   color = "#D2691E"; desc = "a moderate red-green confusion pattern"; }
+  else                   { band = "Strong";     color = "#C23410"; desc = "a strong red-green confusion pattern"; }
+
+  var html = '<h3>Severity read</h3><div class="interp-card">';
+  html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">' +
+    '<span style="display:inline-block;padding:4px 13px;border-radius:20px;background:' + color + ';color:#fff;font-weight:600;font-size:14px;letter-spacing:.02em;">' + band + '</span>' +
+    '<span style="color:var(--gray);font-size:14px;">red-green &mdash; missed ' + rgMiss + ' of ' + r.rgTotal + ' plates</span></div>';
+  html += '<div class="interp-text" style="margin-bottom:0;">This band comes only from how many plates you missed &mdash; ' + desc + '. ';
+  if (tMiss >= 1) {
+    html += 'On the blue-yellow (tritan) axis you missed ' + tMiss + ' of ' + r.tTotal + ' &mdash; two plates is too few to grade, so treat any blue-yellow signal as a flag to confirm, not a level. ';
+  }
+  html += 'On ' + r.rgTotal + ' plates a severity read is <strong>coarse</strong>: a single plate can shift the band, and an uncalibrated screen in poor light can too. Only a clinician&rsquo;s anomaloscope or Farnsworth D-15 grades severity properly &mdash; this is an honest estimate, not a clinical grade.</div>';
+  if (rgMiss >= 1 || tMiss >= 1) {
+    html += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--lgray);font-size:13px;color:var(--gray);">Want a finer read? The <a href="/sat/" style="color:var(--red-text);">Saturation Threshold test</a> catches milder deficiencies these plates can miss, and the <a href="/anomal/" style="color:var(--red-text);">red-green match</a> narrows the type-lean. Neither is a diagnosis either &mdash; but together they triangulate.</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function switchResultTab(eye) {
+  // READS: eye  WRITES: STATE.activeResultTab, DOM
+  STATE.activeResultTab = eye;
+  document.getElementById("tab-right").classList.toggle("active", eye === "right");
+  document.getElementById("tab-right").setAttribute("aria-selected", eye === "right" ? "true" : "false");
+  document.getElementById("tab-left").classList.toggle("active", eye === "left");
+  document.getElementById("tab-left").setAttribute("aria-selected", eye === "left" ? "true" : "false");
+  renderResultDetail(eye);
+  announce(eye + " eye results displayed");
+}
+
+// ── UTILITY ───────────────────────────────────────────────
+
+function showScreen(id) {
+  // READS: id  WRITES: DOM
+  var screens = document.querySelectorAll(".screen");
+  for (var i = 0; i < screens.length; i++) screens[i].classList.remove("active");
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0, 0);
+}
+
+function announce(msg) {
+  // READS: msg  WRITES: aria-live region
+  var el = document.getElementById("a11y-live");
+  if (!el) return;
+  el.textContent = "";
+  setTimeout(function () { el.textContent = msg; }, 60);
+}
+
+function toggleCheck(n) {
+  // READS: n  WRITES: STATE.checks, DOM
+  STATE.checks[n] = !STATE.checks[n];
+  var cb = document.getElementById("cb-" + n);
+  if (cb) cb.classList.toggle("on", STATE.checks[n]);
+  var ci = document.getElementById("ci-" + n);
+  if (ci) ci.setAttribute("aria-checked", STATE.checks[n] ? "true" : "false");
+}
+
+function shareResults() {
+  // READS: STATE.results  WRITES: clipboard / share sheet
+  try {
+    var r = STATE.results;
+    var parts = [];
+    if (r.right) parts.push("R: " + RESULT_INFO[r.right.category].title);
+    if (r.left)  parts.push("L: " + RESULT_INFO[r.left.category].title);
+    var text = "My OpticQuiz color vision screening — " + parts.join(" | ") +
+      ". Educational screening only, not a diagnosis. opticquiz.com/color/";
+    if (navigator.share) {
+      navigator.share({ title: "OpticQuiz Color Vision", text: text, url: "https://opticquiz.com/color/" });
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(function () { announce("Result copied to clipboard"); });
+    } else {
+      prompt("Copy your result:", text);
+    }
+  } catch (err) {
+    console.error("shareResults:", err);
+    try { if (navigator.clipboard) navigator.clipboard.writeText("opticquiz.com/color/"); } catch (e2) {}
+  }
+}
+</script>
+<script src="/assets/oq-i18n-color.js"></script>
+<script src="/assets/oq-i18n.js"></script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){});});}</script>
+<script src="/assets/oq-results.js"></script>
+</body>
+</html>

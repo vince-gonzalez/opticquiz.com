@@ -258,6 +258,17 @@ footer { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spa
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "WebApplication", "name": "Color Blindness Test — Free Online Ishihara Plates", "url": "https://opticquiz.com/color/", "applicationCategory": "EducationalApplication", "operatingSystem": "Any (web browser)", "browserRequirements": "Requires JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "isAccessibleForFree": true, "publisher": {"@type": "Organization", "name": "OpticQuiz"}, "description": "OpticQuiz Color Vision Test — procedurally generated Ishihara-style plates. Screens for red-green and blue-yellow color vision deficiency. Free, on-device, educational only."}
 </script>
+<!-- oq:hreflang -->
+  <link rel="alternate" hreflang="x-default" href="https://opticquiz.com/color/">
+  <link rel="alternate" hreflang="en" href="https://opticquiz.com/color/">
+  <link rel="alternate" hreflang="es" href="https://opticquiz.com/es/color/">
+  <link rel="alternate" hreflang="fr" href="https://opticquiz.com/fr/color/">
+  <link rel="alternate" hreflang="de" href="https://opticquiz.com/de/color/">
+  <link rel="alternate" hreflang="pt" href="https://opticquiz.com/pt/color/">
+  <link rel="alternate" hreflang="it" href="https://opticquiz.com/it/color/">
+  <link rel="alternate" hreflang="zh" href="https://opticquiz.com/zh/color/">
+  <link rel="alternate" hreflang="hi" href="https://opticquiz.com/hi/color/">
+<!-- /oq:hreflang -->
 </head>
 <body>
 
@@ -348,7 +359,7 @@ footer { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spa
     <h2 id="switch-heading">SWITCH<br>EYES</h2>
     <p id="switch-msg" style="margin-bottom:28px;"></p>
     <button class="btn btn-primary" onclick="startSecondEye()" id="switch-btn" aria-label="Continue with second eye">Continue — Left Eye</button>
-    <a href="/" style="display:block;text-align:center;margin-top:16px;font-family:var(--fm);font-size:13px;color:var(--gray);letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;">← All free vision tests</a>
+    <a href="/" style="display:block;text-align:center;margin-top:16px;font-family:var(--fm);font-size:13px;color:var(--gray);letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;" data-i18n="link.alltests">← All free vision tests</a>
   </div>
 </div>
 
@@ -377,7 +388,7 @@ footer { font-family: var(--fm); font-size: 13px; color: var(--gray); letter-spa
       <button class="btn btn-primary" onclick="shareResults()" aria-label="Share your results">Share</button>
       <button class="btn btn-secondary" onclick="retakeTest()" aria-label="Retake this test">Retake</button>
     </div>
-    <a href="/" style="display:block;text-align:center;margin-top:10px;font-family:var(--fm);font-size:13px;color:var(--gray);letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;" aria-label="Back to all tests">← All free vision tests</a>
+    <a href="/" style="display:block;text-align:center;margin-top:10px;font-family:var(--fm);font-size:13px;color:var(--gray);letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;" aria-label="Back to all tests" data-i18n="link.alltests" data-i18n-attr="aria-label:link.alltests">← All free vision tests</a>
 
     <div class="disclaimer" role="note" aria-label="Results disclaimer">
       <div class="disclaimer-title">Results Disclaimer</div>
