@@ -124,88 +124,122 @@ footer{font-family:var(--fm);font-size:13px;color:var(--gray);letter-spacing:.06
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "WebApplication", "name": "Flicker Fusion Test — Critical Flicker Frequency (CFF, Hz)", "url": "https://opticquiz.com/flicker/", "applicationCategory": "EducationalApplication", "operatingSystem": "Any (web browser)", "browserRequirements": "Requires JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "isAccessibleForFree": true, "publisher": {"@type": "Organization", "name": "OpticQuiz"}, "description": "OpticQuiz Flicker Fusion — raise the flicker until it looks steady. Estimates your critical flicker fusion threshold in Hz, capped honestly by your screen's refresh rate."}
 </script>
+
+<!-- oq:hreflang -->
+  <link rel="alternate" hreflang="x-default" href="https://opticquiz.com/flicker/">
+  <link rel="alternate" hreflang="en" href="https://opticquiz.com/flicker/">
+  <link rel="alternate" hreflang="es" href="https://opticquiz.com/es/flicker/">
+  <link rel="alternate" hreflang="fr" href="https://opticquiz.com/fr/flicker/">
+  <link rel="alternate" hreflang="de" href="https://opticquiz.com/de/flicker/">
+  <link rel="alternate" hreflang="pt" href="https://opticquiz.com/pt/flicker/">
+  <link rel="alternate" hreflang="it" href="https://opticquiz.com/it/flicker/">
+  <link rel="alternate" hreflang="zh" href="https://opticquiz.com/zh/flicker/">
+  <link rel="alternate" hreflang="hi" href="https://opticquiz.com/hi/flicker/">
+  <script>window.OQ_PAGE_LANG="en";window.OQ_LANG_URLS={"en":"/flicker/","es":"/es/flicker/","fr":"/fr/flicker/","de":"/de/flicker/","pt":"/pt/flicker/","it":"/it/flicker/","zh":"/zh/flicker/","hi":"/hi/flicker/"};</script>
+<!-- /oq:hreflang -->
 </head>
 <body>
 <a href="#main" class="skip-link">Skip to main content</a>
 <div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="a11y-live"></div>
 <header class="site-header" role="banner">
   <a href="/" class="logo-wrap" aria-label="OpticQuiz home"><img src="/opticquiz_icon.png" alt="" width="38" height="38"><div class="logo-name">OPTIC<span>QUIZ</span></div></a>
-  <div class="ver-badge">FLICKER</div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span data-oq-lang-switcher></span>
+    <div class="ver-badge" data-i18n="hdr.badge">FLICKER</div>
+  </div>
 </header>
 <main id="main" class="wrap" role="main">
 
 <div id="screen-intro" class="screen active">
   <div style="padding-top:32px">
-    <span class="eyebrow">Temporal Vision</span>
-    <h1>FLICKER<br>FUSION<br>TEST</h1>
-    <p>A dot flickers between black and bright. Slow, you see it blink. Fast enough, it fuses into a steady glow. The speed where blinking becomes steady is your <strong>critical flicker fusion</strong> threshold — a real measure of how your eyes handle motion and refresh.</p>
+    <span class="eyebrow" data-i18n="intro.eyebrow">Temporal Vision</span>
+    <h1 data-i18n-html="intro.h1">FLICKER<br>FUSION<br>TEST</h1>
+    <p data-i18n-html="intro.lede">A dot flickers between black and bright. Slow, you see it blink. Fast enough, it fuses into a steady glow. The speed where blinking becomes steady is your <strong>critical flicker fusion</strong> threshold — a real measure of how your eyes handle motion and refresh.</p>
     <div class="divider"></div>
-    <h3>How it works</h3>
+    <h3 data-i18n="how.heading">How it works</h3>
     <div class="instr">
-      <div class="instr-item"><div class="instr-n">1</div><div><div class="instr-t">Drag the speed up</div><div class="instr-s">Start slow — you'll clearly see it flicker.</div></div></div>
-      <div class="instr-item"><div class="instr-n">2</div><div><div class="instr-t">Stop the instant it looks steady</div><div class="instr-s">The moment the blinking disappears into a solid glow, lock it in.</div></div></div>
-      <div class="instr-item"><div class="instr-n">3</div><div><div class="instr-t">Three rounds, averaged</div><div class="instr-s">We approach from slow each time and average your fusion point.</div></div></div>
+      <div class="instr-item"><div class="instr-n">1</div><div><div class="instr-t" data-i18n="how.0.t">Drag the speed up</div><div class="instr-s" data-i18n="how.0.s">Start slow — you'll clearly see it flicker.</div></div></div>
+      <div class="instr-item"><div class="instr-n">2</div><div><div class="instr-t" data-i18n="how.1.t">Stop the instant it looks steady</div><div class="instr-s" data-i18n="how.1.s">The moment the blinking disappears into a solid glow, lock it in.</div></div></div>
+      <div class="instr-item"><div class="instr-n">3</div><div><div class="instr-t" data-i18n="how.2.t">Three rounds, averaged</div><div class="instr-s" data-i18n="how.2.s">We approach from slow each time and average your fusion point.</div></div></div>
     </div>
     <div id="refresh-note" class="hint"></div>
-    <button class="btn btn-primary" onclick="startTest()">Start</button>
-    <a href="/" class="backlink">← All free vision tests</a>
+    <button class="btn btn-primary" onclick="startTest()" data-i18n="btn.start" data-i18n-attr="aria-label:btn.start.aria">Start</button>
+    <a href="/" class="backlink" data-i18n="link.alltests">← All free vision tests</a>
   </div>
 </div>
 
 <div id="screen-test" class="screen">
   <div style="padding-top:16px">
     <div class="trial-dots" id="trial-dots" aria-hidden="true"></div>
-    <p class="hint" id="round-hint">Round 1 of 3 — raise the speed until the dot stops flickering.</p>
+    <p class="hint" id="round-hint" data-i18n="test.hint">Round 1 of 3 — raise the speed until the dot stops flickering.</p>
     <div class="flick-stage">
       <div class="flick-box" id="flick-box" aria-hidden="true"></div>
       <div class="flick-hz" id="flick-hz">6.0 Hz</div>
     </div>
     <div class="slider-row">
-      <span class="slider-cap">Slow</span>
+      <span class="slider-cap" data-i18n="slider.slow">Slow</span>
       <input type="range" id="hz-slider" min="3" max="100" step="0.5" value="6" aria-label="Flicker speed in hertz"
              oninput="onSlider(this.value)">
-      <span class="slider-cap">Fast</span>
+      <span class="slider-cap" data-i18n="slider.fast">Fast</span>
     </div>
-    <button class="btn btn-primary" onclick="lockRound()">It Looks Steady — Lock It</button>
-    <a href="/" class="backlink">← All free vision tests</a>
+    <button class="btn btn-primary" onclick="lockRound()" data-i18n="btn.lock">It Looks Steady — Lock It</button>
+    <a href="/" class="backlink" data-i18n="link.alltests">← All free vision tests</a>
   </div>
 </div>
 
 <div id="screen-results" class="screen">
   <div style="padding-top:28px">
-    <span class="eyebrow">Results</span>
-    <h2>YOUR<br>FLICKER<br>THRESHOLD</h2>
+    <span class="eyebrow" data-i18n="results.eyebrow">Results</span>
+    <h2 data-i18n-html="results.h2">YOUR<br>FLICKER<br>THRESHOLD</h2>
     <div id="result-detail"></div>
     <div class="share-row">
-      <button class="btn btn-primary" onclick="shareResults()">Share</button>
-      <button class="btn btn-secondary" onclick="retakeTest()">Retake</button>
+      <button class="btn btn-primary" onclick="shareResults()" data-i18n="btn.share">Share</button>
+      <button class="btn btn-secondary" onclick="retakeTest()" data-i18n="btn.retake">Retake</button>
     </div>
-    <a href="/" class="backlink">← All free vision tests</a>
+    <a href="/" class="backlink" data-i18n="link.alltests">← All free vision tests</a>
     <div class="disclaimer" role="note">
-      <div class="disclaimer-title">Note</div>
-      <div class="disclaimer-body">A display can only flicker up to <strong>half its refresh rate</strong>, so this test is capped by your screen. Flicker fusion also depends on brightness, dot size, and how rested you are — it is a <strong>fun perceptual measure, not a medical test</strong>. If you reached the cap, your real threshold is simply higher than this screen can display.</div>
+      <div class="disclaimer-title" data-i18n="disclaimer.title">Note</div>
+      <div class="disclaimer-body" data-i18n-html="disclaimer.body">A display can only flicker up to <strong>half its refresh rate</strong>, so this test is capped by your screen. Flicker fusion also depends on brightness, dot size, and how rested you are — it is a <strong>fun perceptual measure, not a medical test</strong>. If you reached the cap, your real threshold is simply higher than this screen can display.</div>
     </div>
   </div>
 </div>
 </main>
 <section class="seo" aria-label="About this test">
-  <h2>About the flicker fusion test</h2>
-  <p>A dot flickers between black and bright. Slow, you see it blink; fast enough, the blinking fuses into a steady glow. The frequency where flicker becomes steady is your <strong>critical flicker fusion</strong> (CFF) threshold — a genuine measure of how your visual system handles change over time.</p>
-  <p>There's a hard physical limit worth understanding: a display can only flicker up to <strong>half its refresh rate</strong>, so a 60 Hz screen caps this test around 30 Hz. We probe your display's refresh and disclose the ceiling; if you reach it, your true threshold is simply higher than the screen can show. CFF also rises with brighter light and a larger stimulus and falls when you're tired, so it's a fun perceptual measure, not a medical test.</p>
-  <h2>Frequently asked questions</h2>
-  <div class="faq-q">What is critical flicker fusion?</div>
-  <div class="faq-a">The frequency at which a flickering light stops looking like it's blinking and appears steady. It reflects the temporal resolution of your visual system.</div>
-  <div class="faq-q">What is a normal flicker fusion threshold?</div>
-  <div class="faq-a">Roughly 20 to 40 Hz for most people, rising with brightness and stimulus size and falling with fatigue. There's a wide normal range.</div>
-  <div class="faq-q">Why is the test capped by my screen?</div>
-  <div class="faq-a">A screen can only flicker up to half its refresh rate, so a 60 Hz display caps the test near 30 Hz. We detect your refresh and tell you the ceiling.</div>
-  <div class="faq-q">Does flicker fusion mean anything about my health?</div>
-  <div class="faq-a">It's a fun perceptual measure that shifts with lighting, stimulus size, and tiredness. It is not a medical or diagnostic test.</div>
+  <h2 data-i18n="about.h2">About the flicker fusion test</h2>
+  <p data-i18n-html="about.p1">A dot flickers between black and bright. Slow, you see it blink; fast enough, the blinking fuses into a steady glow. The frequency where flicker becomes steady is your <strong>critical flicker fusion</strong> (CFF) threshold — a genuine measure of how your visual system handles change over time.</p>
+  <p data-i18n-html="about.p2">There's a hard physical limit worth understanding: a display can only flicker up to <strong>half its refresh rate</strong>, so a 60 Hz screen caps this test around 30 Hz. We probe your display's refresh and disclose the ceiling; if you reach it, your true threshold is simply higher than the screen can show. CFF also rises with brighter light and a larger stimulus and falls when you're tired, so it's a fun perceptual measure, not a medical test.</p>
+  <h2 data-i18n="faq.h2">Frequently asked questions</h2>
+  <div class="faq-q" data-i18n="faq.0.q">What is critical flicker fusion?</div>
+  <div class="faq-a" data-i18n="faq.0.a">The frequency at which a flickering light stops looking like it's blinking and appears steady. It reflects the temporal resolution of your visual system.</div>
+  <div class="faq-q" data-i18n="faq.1.q">What is a normal flicker fusion threshold?</div>
+  <div class="faq-a" data-i18n="faq.1.a">Roughly 20 to 40 Hz for most people, rising with brightness and stimulus size and falling with fatigue. There's a wide normal range.</div>
+  <div class="faq-q" data-i18n="faq.2.q">Why is the test capped by my screen?</div>
+  <div class="faq-a" data-i18n="faq.2.a">A screen can only flicker up to half its refresh rate, so a 60 Hz display caps the test near 30 Hz. We detect your refresh and tell you the ceiling.</div>
+  <div class="faq-q" data-i18n="faq.3.q">Does flicker fusion mean anything about my health?</div>
+  <div class="faq-a" data-i18n="faq.3.a">It's a fun perceptual measure that shifts with lighting, stimulus size, and tiredness. It is not a medical or diagnostic test.</div>
 </section>
 
 <footer role="contentinfo">The home of free online vision tests &nbsp;|&nbsp; © 2026 opticquiz.com &nbsp;|&nbsp; Educational use only — not a medical diagnostic</footer>
 
+<!-- Loaded BEFORE the page script so window.OQI18N exists when T() first runs. Loading them
+     after left the three runtime-built strings falling back to English on translated pages. -->
+<script src="/assets/oq-i18n-flicker.js"></script>
+<script src="/assets/oq-i18n.js"></script>
 <script>
+// ── I18N HELPER ──
+// Returns the dictionary string for `key` with {placeholders} filled from `vals`, or the English
+// literal passed as `fb` if the dictionary or oq-i18n.js did not load. The fallback is the whole
+// point: if anything about i18n breaks, this page behaves exactly as it did before it existed.
+function T(key, fb, vals) {
+  var s = fb;
+  try {
+    var v = window.OQI18N && window.OQI18N.t(key);
+    if (v && v !== key) s = v;
+  } catch (e) {}
+  if (vals) for (var k in vals) s = s.split("{" + k + "}").join(vals[k]);
+  return s;
+}
+
 // ── CONFIG ──
 var ROUNDS = 3;
 
@@ -302,7 +336,8 @@ function beginRound(){
   var s=document.getElementById("hz-slider");
   s.min = 0; s.max = STATE.ladder.length-1; s.step = 1; s.value = 0;
   document.getElementById("round-hint").textContent =
-    "Round "+(STATE.round+1)+" of "+ROUNDS+" — raise the speed until the dot stops flickering.";
+    T("tmpl.round", "Round {n} of {total} — raise the speed until the dot stops flickering.",
+      {n: STATE.round+1, total: ROUNDS});
   updateHzLabel();
   renderDots();
 }
@@ -351,7 +386,8 @@ function lockRound(){
   renderDots();
   if(STATE.round>=ROUNDS){ stopFlickerLoop(); finish(); return; }
   beginRound();
-  announce("Locked "+STATE.hz.toFixed(1)+" hertz. Round "+(STATE.round+1)+".");
+  announce(T("tmpl.locked", "Locked {hz} hertz. Round {n}.",
+             {hz: STATE.hz.toFixed(1), n: STATE.round+1}));
 }
 
 function finish(){ renderResults(); showScreen("screen-results"); }
@@ -373,20 +409,26 @@ function renderResults(){
   var avgTxt = avg.toFixed(1);
 
   var band;
-  if(atCap) band="at your screen's ceiling";
-  else if(avg<20) band="on the calm side";
-  else if(avg<30) band="typical range";
-  else if(avg<45) band="sharp temporal vision";
-  else band="very sharp";
+  if(atCap) band=T("band.cap","at your screen's ceiling");
+  else if(avg<20) band=T("band.calm","on the calm side");
+  else if(avg<30) band=T("band.typical","typical range");
+  else if(avg<45) band=T("band.sharp","sharp temporal vision");
+  else band=T("band.verysharp","very sharp");
 
+  // The band used to be spliced into "sits in the ..." — which only read correctly for one of
+  // the four bands ("sits in the on the calm side", "sits in the very sharp"). It is now its own
+  // clause, which is both correct English and translatable without word-order assumptions.
   var interp;
   if(atCap){
-    interp="You fused the flicker right around this screen's maximum ("+STATE.capHz+" Hz, half of its "+STATE.refreshHz+" Hz refresh). That means your true flicker fusion threshold is higher than this display can show — a faster-refresh monitor would measure it. Nothing to read into beyond 'your eyes out-run this screen.'";
+    interp=T("interp.cap","You fused the flicker right around this screen's maximum ({cap} Hz, half of its {hz} Hz refresh). That means your true flicker fusion threshold is higher than this display can show — a faster-refresh monitor would measure it. Nothing to read into beyond 'your eyes out-run this screen.'",
+             {cap:STATE.capHz, hz:STATE.refreshHz});
   } else {
-    interp="Most people fuse steady flicker somewhere between roughly 20 and 40 Hz, rising with brighter light and a larger stimulus and falling when tired. Your average of "+avgTxt+" Hz sits in the "+band+". Measured on your "+STATE.refreshHz+" Hz display (test ceiling "+STATE.capHz+" Hz).";
+    interp=T("interp.normal","Most people fuse steady flicker somewhere between roughly 20 and 40 Hz, rising with brighter light and a larger stimulus and falling when tired. Your average of {avg} Hz — {band}. Measured on your {hz} Hz display (test ceiling {cap} Hz).",
+             {avg:avgTxt, band:band, hz:STATE.refreshHz, cap:STATE.capHz});
   }
 
-  var h='<div class="big-stat"><div class="big-stat-val">'+avgTxt+'</div><div class="big-stat-lbl">Hz — '+band+'</div></div>';
+  var h='<div class="big-stat"><div class="big-stat-val">'+avgTxt+'</div><div class="big-stat-lbl">'+
+        T("results.hzlabel","Hz — {band}",{band:band})+'</div></div>';
   h+='<div class="interp-card"><div class="interp-text">'+interp+'</div></div>';
   document.getElementById("result-detail").innerHTML=h;
 }
@@ -397,10 +439,14 @@ function shareResults(){
   try{
     var locks=STATE.locks.slice();
     var avg=(locks.reduce(function(s,x){return s+x;},0)/locks.length).toFixed(1);
-    var text="My OpticQuiz flicker fusion threshold — "+avg+" Hz. Find yours: opticquiz.com/flicker/";
-    if(navigator.share){ navigator.share({title:"OpticQuiz Flicker Fusion",text:text,url:"https://opticquiz.com/flicker/"}); }
-    else if(navigator.clipboard){ navigator.clipboard.writeText(text).then(function(){announce("Copied");}); }
-    else { prompt("Copy your result:",text); }
+    // Share the page the reader is actually on, so a French visitor links /fr/flicker/ and not
+    // the English original.
+    var path=location.pathname.indexOf("/flicker/")>=0 ? location.pathname : "/flicker/";
+    var text=T("share.text","My OpticQuiz flicker fusion threshold — {avg} Hz. Find yours: {url}",
+               {avg:avg, url:"opticquiz.com"+path});
+    if(navigator.share){ navigator.share({title:T("share.title","OpticQuiz Flicker Fusion"),text:text,url:"https://opticquiz.com"+path}); }
+    else if(navigator.clipboard){ navigator.clipboard.writeText(text).then(function(){announce(T("share.copied","Copied"));}); }
+    else { prompt(T("share.prompt","Copy your result:"),text); }
   }catch(err){ console.error("shareResults:",err); }
 }
 
@@ -419,7 +465,8 @@ function announce(msg){
 // ── INIT ──
 probeRefresh(function(){
   var n=document.getElementById("refresh-note");
-  if(n) n.textContent="Detected display: ~"+STATE.refreshHz+" Hz refresh · test ceiling "+STATE.capHz+" Hz.";
+  if(n) n.textContent=T("tmpl.refresh", "Detected display: ~{hz} Hz refresh · test ceiling {cap} Hz.",
+                        {hz: STATE.refreshHz, cap: STATE.capHz});
 });
 </script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){});});}</script>
